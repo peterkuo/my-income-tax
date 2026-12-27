@@ -41,3 +41,11 @@
 - `id`: Hitung pajak penghasilan penduduk Malaysia LHDN (0%–30%), rabat RM400, dan pelepasan utama secara luring.
 - `vi`: Tính ngoại tuyến thuế TNCN cư trú Malaysia LHDN (0%–30%), giảm trừ RM400 và các khoản khấu trừ chính.
 - `th`: คำนวณภาษีเงินได้บุคคลธรรมดามาเลเซีย LHDN (0%–30%) ส่วนลด RM400 และค่าลดหย่อนหลักแบบออฟไลน์
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T12:47:29.478Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/my-income-tax（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/my-income-tax/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs my-income-tax --sync --queue` 投遞至 `webApps` 待合批收錄。
