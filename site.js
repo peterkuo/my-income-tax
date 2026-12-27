@@ -2,7 +2,7 @@
 
 // Adapt this guard when replacing the counter. Preserve any work in progress.
 function canApplyUpdate() {
-  return count === 0;
+  return typeof count === 'number' ? count === 0 : !document.querySelector('input:focus');
 }
 
 const fromWebApps = (typeof window !== 'undefined' && window.__fromWebApps === true) ||

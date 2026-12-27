@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="MY">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
+  <meta name="region" content="MY">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="my-income-tax — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Malaysia LHDN Resident Individual Income Tax Calculator (YA 2025-2026) — progressive 0%-30% brackets, RM400 rebate, and major reliefs (Individual, EPF/Life, Lifestyle, Medical, SSPN). 100% local and offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="my-income-tax">
-  <meta property="og:description" content="my-income-tax — a simple offline counter for phones, tablets and desktops.">
-  <title>my-income-tax</title>
+  <meta property="og:title" content="MY LHDN Income Tax Calc">
+  <meta property="og:description" content="Instant offline Malaysia LHDN resident income tax calculator (0%-30% bands, RM400 rebate <= RM35k, major reliefs). Zero tracking, 100% on-device.">
+  <title>MY LHDN Income Tax Calc</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +18,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,59 +26,331 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">my-income-tax</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main data-region="MY">
+    <header class="topbar">
+      <div class="brand">
+        <strong dir="ltr" data-text="appTitle">MY LHDN Income Tax</strong>
+        <small class="meta-ver" dir="ltr"><span id="version"></span> · Beta <span class="byline">by TaiOne</span></small>
+      </div>
+      <div class="topbar-actions">
+        <span class="region-pill" dir="ltr" data-text="regionBadge">MY · YA 2025/2026</span>
+        <button id="help" type="button" aria-label="Help &amp; Tax Rules" aria-haspopup="dialog">?</button>
+      </div>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="fatalBanner" class="fatal-banner" role="alert" hidden>
+      <p data-text="fatalMessage">Saved settings could not be restored. Your calculation stays local.</p>
+      <button id="fatalRecoverBtn" type="button" data-text="fatalRecover">Reset settings &amp; reload</button>
+    </div>
+
+    <div id="lawReviewBanner" class="review-banner" role="status" hidden>
+      <svg class="banner-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 8v5M12 16.2h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <span id="lawReviewText"></span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabInputs" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabInputs">Income &amp; Reliefs</button>
+      <button id="tabResults" type="button" role="tab" aria-selected="false" aria-controls="panelResults">
+        <span data-text="tabResults">Tax Summary</span>
+        <span id="tabSummaryChip" class="tab-chip tabular" dir="ltr">RM 0</span>
+      </button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelInputs" class="panel inputs-panel is-active" aria-labelledby="tabInputs">
+        <div class="panel-head">
+          <h1 class="section-heading" data-text="incomeSection">Annual Income &amp; Major Reliefs</h1>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="annualIncome" data-text="annualIncomeLabel">Annual gross / aggregate income (RM)</label>
+          <div class="money-box is-primary">
+            <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+            <input id="annualIncome" type="text" inputmode="decimal" size="1" autocomplete="off" spellcheck="false" dir="ltr" value="72,000">
+            <button id="clearIncome" type="button" class="clear-btn" aria-label="Clear annual income">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <p class="field-hint" data-text="annualIncomeHint">Salary, bonus, allowances &amp; taxable employment income</p>
+          <div class="preset-row" role="group" aria-label="Quick scenarios">
+            <button id="preset42k" type="button" class="chip-btn" data-income="42000" data-text="preset42k">RM 42k</button>
+            <button id="preset72k" type="button" class="chip-btn" data-income="72000" data-text="preset72k">RM 72k</button>
+            <button id="preset150k" type="button" class="chip-btn" data-income="150000" data-text="preset150k">RM 150k</button>
+            <button id="preset300k" type="button" class="chip-btn" data-income="300000" data-text="preset300k">RM 300k</button>
+          </div>
+        </div>
+
+        <div class="auto-relief-row">
+          <span data-text="individualReliefRow">Individual &amp; dependent self (auto)</span>
+          <strong class="tabular" dir="ltr" data-text="individualReliefVal">RM 9,000.00</strong>
+        </div>
+
+        <div class="relief-grid">
+          <div class="field-group">
+            <label class="field-label" for="epfLife" data-text="epfLifeLabel">EPF &amp; Life Insurance / Takaful (max RM 7,000)</label>
+            <div class="money-box">
+              <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+              <input id="epfLife" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="7,000" data-cap="7000">
+            </div>
+            <p class="field-hint" data-text="epfLifeHint">Private sector cap: EPF ≤ RM 4,000 + Life/Takaful ≤ RM 3,000</p>
+            <p id="epfLifeCapNote" class="cap-note" hidden></p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="lifestyle" data-text="lifestyleLabel">Lifestyle relief (max RM 2,500)</label>
+            <div class="money-box">
+              <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+              <input id="lifestyle" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="2,500" data-cap="2500">
+            </div>
+            <p class="field-hint" data-text="lifestyleHint">PC, smartphone, tablet, books &amp; internet</p>
+            <p id="lifestyleCapNote" class="cap-note" hidden></p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="medical" data-text="medicalLabel">Medical expenses — self, spouse, child (max RM 10,000)</label>
+            <div class="money-box">
+              <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+              <input id="medical" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="10000">
+            </div>
+            <p class="field-hint" data-text="medicalHint">Serious disease, fertility, dental/check-up/vaccine (sub-cap RM 1,000)</p>
+            <p id="medicalCapNote" class="cap-note" hidden></p>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="sspn" data-text="sspnLabel">SSPN net deposit (max RM 8,000)</label>
+            <div class="money-box">
+              <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+              <input id="sspn" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="8000">
+            </div>
+            <p class="field-hint" data-text="sspnHint">National Education Savings Scheme net annual deposit</p>
+            <p id="sspnCapNote" class="cap-note" hidden></p>
+          </div>
+        </div>
+
+        <details id="optionalReliefs" class="optional-sec">
+          <summary data-text="optionalSummary">More reliefs &amp; rebates (optional)</summary>
+          <div class="optional-body">
+            <div class="relief-grid">
+              <div class="field-group">
+                <label class="field-label" for="sports" data-text="sportsLabel">Sports equipment &amp; gym (max RM 1,000)</label>
+                <div class="money-box">
+                  <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+                  <input id="sports" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="1000">
+                </div>
+                <p id="sportsCapNote" class="cap-note" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="eduMedIns" data-text="eduMedInsLabel">Education &amp; medical insurance (max RM 4,000)</label>
+                <div class="money-box">
+                  <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+                  <input id="eduMedIns" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="4000">
+                </div>
+                <p id="eduMedInsCapNote" class="cap-note" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="parentsMed" data-text="parentsMedLabel">Parents medical &amp; care (max RM 8,000)</label>
+                <div class="money-box">
+                  <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+                  <input id="parentsMed" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="8000">
+                </div>
+                <p id="parentsMedCapNote" class="cap-note" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="childcare" data-text="childcareLabel">Childcare / kindergarten ≤ 6 yrs (max RM 3,000)</label>
+                <div class="money-box">
+                  <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+                  <input id="childcare" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0" data-cap="3000">
+                </div>
+                <p id="childcareCapNote" class="cap-note" hidden></p>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="childrenCount" data-text="childrenLabel">Unmarried children (RM 2,000 each)</label>
+                <div class="money-box">
+                  <input id="childrenCount" type="number" min="0" max="10" step="1" size="1" inputmode="numeric" dir="ltr" value="0">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="zakat" data-text="zakatLabel">Zakat / Fitrah paid (RM, direct tax rebate)</label>
+                <div class="money-box">
+                  <span class="currency-prefix" dir="ltr" aria-hidden="true">RM</span>
+                  <input id="zakat" type="text" inputmode="decimal" size="1" autocomplete="off" dir="ltr" value="0">
+                </div>
+              </div>
+            </div>
+
+            <button id="spouseToggle" type="button" class="toggle-row" role="switch" aria-checked="false">
+              <span class="toggle-title" data-text="spouseToggle">Spouse relief (RM 4,000 if no income)</span>
+              <span id="spouseState" class="switch-pill" data-text="spouseOff">Off</span>
+            </button>
+          </div>
+        </details>
+      </section>
+
+      <section id="panelResults" class="panel results-panel" aria-labelledby="tabResults">
+        <div class="result-hero">
+          <div class="result-head">
+            <span class="result-kicker" data-text="heroTitle">Estimated annual tax payable</span>
+            <span id="taxBadge" class="status-badge" hidden></span>
+          </div>
+          <output id="netTaxPayable" class="hero-amount tabular" for="annualIncome epfLife lifestyle medical sspn" dir="ltr">RM 1,885.00</output>
+          <div class="metrics-strip">
+            <div class="metric-cell">
+              <span class="metric-label" data-text="metricMonthly">Monthly avg (PCB ref.)</span>
+              <strong id="monthlyTax" class="metric-value tabular" dir="ltr">RM 157.08</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label" data-text="metricEffective">Effective rate</span>
+              <strong id="effectiveRate" class="metric-value tabular" dir="ltr">2.62%</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label" data-text="metricMarginal">Marginal bracket</span>
+              <strong id="marginalRate" class="metric-value tabular" dir="ltr">11%</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label" data-text="metricNetIncome">After-tax income</span>
+              <strong id="afterTaxIncome" class="metric-value tabular" dir="ltr">RM 70,115.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="taxNotices" class="notices" aria-live="polite"></div>
+
+        <div class="flow-card">
+          <h2 class="section-subtitle" data-text="flowTitle">Tax computation flow</h2>
+          <dl class="flow-list tabular">
+            <div class="flow-row">
+              <dt data-text="flowGrossIncome">Annual aggregate income</dt>
+              <dd id="flowGrossVal" dir="ltr">RM 72,000.00</dd>
+            </div>
+            <div class="flow-row">
+              <dt data-text="flowLessReliefs">Less: total reliefs claimed</dt>
+              <dd id="flowReliefsVal" dir="ltr">− RM 18,500.00</dd>
+            </div>
+            <div class="flow-row is-emphasis">
+              <dt data-text="flowChargeable">Chargeable income</dt>
+              <dd id="flowChargeableVal" dir="ltr">RM 53,500.00</dd>
+            </div>
+            <div class="flow-row">
+              <dt data-text="flowGrossTax">Tax on chargeable income</dt>
+              <dd id="flowGrossTaxVal" dir="ltr">RM 1,885.00</dd>
+            </div>
+            <div id="flowRebateRow" class="flow-row is-rebate" hidden>
+              <dt data-text="flowRebate400">Less: RM 400 rebate (≤ RM 35k)</dt>
+              <dd id="flowRebateVal" dir="ltr">− RM 0.00</dd>
+            </div>
+            <div id="flowZakatRow" class="flow-row is-rebate" hidden>
+              <dt data-text="flowZakat">Less: Zakat / Fitrah rebate</dt>
+              <dd id="flowZakatVal" dir="ltr">− RM 0.00</dd>
+            </div>
+            <div class="flow-row is-total">
+              <dt data-text="flowNetTax">Final net tax payable</dt>
+              <dd id="flowNetTaxVal" dir="ltr">RM 1,885.00</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="breakdown-wrap">
+          <h2 class="section-subtitle" data-text="breakdownTitle">Progressive tax band breakdown</h2>
+          <div class="table-scroll">
+            <table class="band-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-text="colBand">Chargeable band (RM)</th>
+                  <th scope="col" class="num" data-text="colSlice">Taxable slice</th>
+                  <th scope="col" class="num" data-text="colRate">Rate</th>
+                  <th scope="col" class="num" data-text="colTax">Tax (RM)</th>
+                </tr>
+              </thead>
+              <tbody id="breakdownBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button id="copySummary" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="printBtn" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="6" y="14" width="12" height="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span data-text="printA4">Print A4</span>
+          </button>
+          <button id="loadSampleBtn" type="button" class="btn-quiet" data-text="loadSample">Load sample</button>
+          <button id="resetBtn" type="button" class="btn-quiet" data-text="resetBtn">Reset</button>
+        </div>
+
+        <p class="disclaimer" data-text="disclaimerMain">For local estimation only — not formal tax or legal advice. Based on LHDN Malaysia Resident Individual Rates (YA 2025–2026). All figures stay on your device.</p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+    <form method="dialog" class="dialog-header">
+      <h2 id="guide" data-text="help">Help &amp; Tax Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+
+    <div class="dialog-top-controls">
+      <div class="lang-row">
+        <label for="language" data-text="language">Language</label>
+        <select id="language" aria-label="Language"></select>
+      </div>
+      <button id="share" type="button" class="btn-secondary share-dialog-btn">
+        <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-text="share">Share app link</span>
+      </button>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="helpScopeTitle">Scope &amp; LHDN Source (Malaysia)</h3>
+      <p data-text="helpScopeBody1"></p>
+      <p data-text="helpScopeBody2"></p>
+      <p class="privacy-note" data-text="helpPrivacy"></p>
+      <p class="source-ref" dir="ltr">Source: LHDN Malaysia · hasil.gov.my · YA 2025–2026</p>
+    </section>
+
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="my-income-tax.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <section class="help-section">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="my-income-tax.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+      <h3>iPhone / iPad</h3>
+      <p data-text="installApple"></p>
+      <h3>Android</h3>
+      <p data-text="installAndroid"></p>
+    </section>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=my-income-tax&amp;v=v001&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=my-income-tax&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

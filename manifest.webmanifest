@@ -1,6 +1,6 @@
 {
-  "name": "my-income-tax",
-  "short_name": "my-income-tax",
+  "name": "MY LHDN Income Tax Calc",
+  "short_name": "MY Income Tax",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

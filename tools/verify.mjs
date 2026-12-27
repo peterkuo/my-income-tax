@@ -8,8 +8,78 @@ import { offlineHTML } from './offline.mjs';
 import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
-const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const require = createRequire(import.meta.url);
+const { messages, detectLanguage, matchLanguage } = require('../locales.js');
+const {
+  LAW_META,
+  isReviewOverdue,
+  calculateMyIncomeTax
+} = require('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
+
+test('LAW_META & Malaysia LHDN YA 2025-2026 progressive brackets + RM400 rebate', () => {
+  assert.equal(LAW_META.region, 'MY');
+  assert.equal(LAW_META.taxYear, '2025-2026');
+  assert.equal(LAW_META.effectiveFrom, '2025-01-01');
+  assert.equal(LAW_META.reviewDue, '2027-01-01');
+  assert.ok(LAW_META.authority.includes('LHDN'));
+  assert.ok(LAW_META.officialUrl.startsWith('https://'));
+
+  assert.equal(isReviewOverdue(new Date('2026-12-27T00:00:00Z')), false);
+  assert.equal(isReviewOverdue(new Date('2027-01-01T00:00:00Z')), true);
+
+  // Chargeable income = 5,000 -> 0% tax
+  const b1 = calculateMyIncomeTax({ annualIncome: 14000 });
+  assert.equal(b1.chargeableIncomeSen, 500000);
+  assert.equal(b1.grossTaxSen, 0);
+  assert.equal(b1.netTaxPayableSen, 0);
+
+  // Chargeable income = 20,000 -> RM 150 gross, RM 400 rebate reduces net to RM 0
+  const b2 = calculateMyIncomeTax({ annualIncome: 29000 });
+  assert.equal(b2.chargeableIncomeSen, 2000000);
+  assert.equal(b2.grossTaxSen, 15000);
+  assert.equal(b2.appliedIndividualRebateSen, 15000);
+  assert.equal(b2.netTaxPayableSen, 0);
+
+  // Chargeable income = 35,000 (exact threshold) -> RM 600 gross - RM 400 rebate = RM 200 net
+  const b3 = calculateMyIncomeTax({ annualIncome: 44000 });
+  assert.equal(b3.chargeableIncomeSen, 3500000);
+  assert.equal(b3.grossTaxSen, 60000);
+  assert.equal(b3.eligibleIndividualRebate, true);
+  assert.equal(b3.appliedIndividualRebateSen, 40000);
+  assert.equal(b3.netTaxPayableSen, 20000);
+
+  // Chargeable income = 35,001 (1 RM above threshold) -> RM 600.06 gross, NO RM 400 rebate, cliff warning
+  const cliff = calculateMyIncomeTax({ annualIncome: 44001 });
+  assert.equal(cliff.chargeableIncomeSen, 3500100);
+  assert.equal(cliff.grossTaxSen, 60006);
+  assert.equal(cliff.eligibleIndividualRebate, false);
+  assert.equal(cliff.netTaxPayableSen, 60006);
+  assert.equal(cliff.nearRebateCliff, true);
+  assert.equal(cliff.excessOverRebateSen, 100);
+
+  // Default sample: RM 72,000 - (9,000 + 7,000 + 2,500) = RM 53,500 chargeable
+  // Tax: 0 + 150 + 450 + 900 + (3,500 * 11% = 385) = RM 1,885.00
+  const sample = calculateMyIncomeTax({ annualIncome: 72000, epfLife: 7000, lifestyle: 2500 });
+  assert.equal(sample.chargeableIncomeSen, 5350000);
+  assert.equal(sample.grossTaxSen, 188500);
+  assert.equal(sample.netTaxPayableSen, 188500);
+
+  // Zero-drift sen conservation on fractional sen
+  const frac = calculateMyIncomeTax({ annualIncome: 85123.45, epfLife: 99999, lifestyle: 9999, zakat: 500.55 });
+  assert.equal(frac.reliefs.epfLifeSen, 700000);
+  assert.equal(frac.reliefs.lifestyleSen, 250000);
+  const sumBands = frac.bands.reduce((acc, row) => acc + row.taxSen, 0);
+  assert.equal(sumBands, frac.grossTaxSen);
+  assert.equal(frac.grossTaxSen - frac.appliedIndividualRebateSen - frac.appliedZakatRebateSen, frac.netTaxPayableSen);
+
+  // Top bracket > 2,000,000 (30%)
+  const high = calculateMyIncomeTax({ annualIncome: 2509000 });
+  assert.equal(high.chargeableIncomeSen, 250000000);
+  assert.equal(high.marginalRatePct, 30);
+  // Cumulative up to 2M = 528,400 + 30% of 500,000 (150,000) = 678,400
+  assert.equal(high.netTaxPayableSen, 67840000);
+});
 
 test('manual update instructions require a visible update control', () => {
   const page = read('index.html');
@@ -19,17 +89,24 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('MY region marker, dual [en, ms] Beta locales and complete data-text labels', () => {
+  const page = read('index.html');
+  assert.match(page, /<html[^>]+data-region="MY"/);
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'ms']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of page.matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field]?.trim(), lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['ms-MY']), 'ms');
+  assert.equal(detectLanguage(['en-MY']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'ms-MY']), 'en');
+  assert.equal(detectLanguage(['id-ID']), 'en');
+  assert.equal(matchLanguage('ms-MY'), 'ms');
+  // R127: #language must live inside dialog, never inside header
+  const headerHtml = page.match(/<header\b[\s\S]*?<\/header>/)?.[0] || '';
+  assert.doesNotMatch(headerHtml, /id="language"/);
+  assert.match(page, /<dialog\b[\s\S]*?id="language"[\s\S]*?<\/dialog>/);
 });
 
 test('one portable file with same version and full license', () => {
@@ -60,14 +137,14 @@ test('one portable file with same version and full license', () => {
   assert.doesNotMatch(staticHtml, /google-site-verification/i);
   assert.doesNotMatch(html, /goatcounter/i);
   assert.match(html, /id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer"/);
-  assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+&amp;lang=en"/);
+  assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=[^"&]+(?:&amp;|&)v=v\d{3,}(?:&amp;|&)lang=en"/);
   const indexHtml = read('index.html');
   const fbVerMatch = /https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"'<>]*?(?:\?|&amp;|&)v=(v\d{3,})/.exec(indexHtml);
   if (fbVerMatch) assert.equal(fbVerMatch[1], release, 'feedback ?v= must match version.js (R142)');
   assert.match(indexHtml, /<dialog\b[^>]*aria-labelledby="guide"[\s\S]*?id="moreApps"[\s\S]*?<\/dialog>/);
   assert.doesNotMatch(indexHtml.replace(/<dialog\b[\s\S]*?<\/dialog>/, ''), /id="moreApps"|https:\/\/peterkuo\.github\.io\/webApps\//);
   assert.doesNotMatch(read('style.css'),/@import\b|url\(/i);
-  assert.match(indexHtml, /href="\.\/offline.html" download=/);
+  assert.match(indexHtml, /href="\.\/offline\.html" download=/);
 });
 
 test('keyboard shortcuts trigger the download link', () => {
@@ -107,9 +184,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -200,13 +275,9 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 required)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  validateDirectoryNames(names, 'my-income-tax');
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{

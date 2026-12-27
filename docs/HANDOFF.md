@@ -1,41 +1,43 @@
 # my-income-tax 接手紀錄
 
-## 施工前查核與適用條件
+## 專案定位與目前狀態（2026-12-27）
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+- **專案名稱**：MY LHDN Income Tax Calc（中文：馬來西亞 LHDN 個人所得稅）
+- **地區分類**：**(A) 類硬法規地區限定**，`data-region="MY"`（Malaysia）
+- **現行版本**：`v001 · Beta`（`version.js` = `v001`，`offline.html` 已同步建置）
+- **語系規格**：Beta 期雙語 `[en, ms]`（English 與 Bahasa Melayu），首選不支援自動回退 `en`；`<select id="language">` 依 R127 收折於「？」彈窗頂端，摘 `Beta` 轉正式版前須補齊全 18 語系 UI。
+- **發布狀態**：**已完成本機乾淨提交（`main`），待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`（R181）。**
 
-## 預覽編號
+## 驗收與評審紀錄
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+- **硬防線**：
+  - `node tools/prepare-preview.mjs`：編版 `v001` 並重建 `offline.html`
+  - `node --test tools/verify.mjs`：20/20 項全數通過（含 `LAW_META`、LHDN YA 2025–2026 漸進稅階／RM 400 回扣／零尾差測試、雙語回退、18 語 `directory-names.json`、離線白名單、SW 快取隔離）
+  - `node ../webapp-kit/tools/stability-lint.mjs . --strict`：0 error / 0 warn
+  - `node ../webapp-kit/tools/stability-smoke.mjs .`：8/8 關全綠
+- **評審團 2.1（獨立唯讀雙端截圖實測）**：
+  - **最終分數**：**94 / 100**（全合規燈號 🟢、0 P0、0 P1）
+  - 桌機 `1280×800`：`shRatio = 1.25`，`headerHeight = 44px`，左右雙欄一屏收盡
+  - 手機 `390×844`：輸入分頁 `shRatio = 1.14`、結果分頁 `shRatio = 1.29`，`headerHeight = 44px`，漸進稅階表無水平溢位與裁切
+  - 第 2 輪後順手完成 3 項 P2 打磨（精簡 `ms` 標題為 `Cukai LHDN (MY)`、優化 `resetDone` 文案、桌機 `.results-panel` sticky 吸頂與 `@media screen` R161 防護），並重跑全套硬防線驗證全綠。
 
-## 歷史版本
+## 18 語系公開清單一句話自然簡介草稿（R040）
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
-
-## 正式站瀏覽統計
-
-- 使用 taione 的 GoatCounter，限定正式站 /my-income-tax/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
-
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 my-income-tax 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- `en`: Calculate Malaysia LHDN resident income tax (0%–30%), RM400 rebate, and major reliefs locally offline.
+- `zh-TW`: 本機離線試算馬來西亞 LHDN 居民個人所得稅（0%–30% 稅階）、RM400 回扣與各項主要減免。
+- `zh-CN`: 本地离线试算马来西亚 LHDN 居民个人所得税（0%–30% 税阶）、RM400 回扣及主要减免项。
+- `ja`: マレーシア LHDN 居住者個人所得税（0%–30%）、RM400 還付、主要控除をオフラインで試算。
+- `ko`: 말레이시아 LHDN 거주자 소득세(0%–30%), RM400 세액공제 및 주요 공제 항목을 오프라인 계산합니다.
+- `es`: Calcula offline el impuesto sobre la renta en Malasia (LHDN, 0%–30%), rebaja de RM400 y deducciones.
+- `pt`: Calcule offline o imposto de renda residente na Malásia (LHDN, 0%–30%), abatimento de RM400 e deduções.
+- `fr`: Calculez hors ligne l’impôt malaisien LHDN (0%–30%), remise RM400 et principaux abattements fiscaux.
+- `de`: Malaysische LHDN-Einkommensteuer (0%–30%), RM400-Rabatt und wichtige Freibeträge lokal offline berechnen.
+- `it`: Calcola offline l’imposta sul reddito LHDN in Malesia (0%–30%), sconto RM400 e principali detrazioni.
+- `ru`: Офлайн-расчёт подоходного налога резидента Малайзии LHDN (0%–30%), вычета RM400 и основных льгот.
+- `tr`: Malezya LHDN yerleşik gelir vergisini (%0–%30), RM400 indirimi ve temel muafiyetleri çevrimdışı hesaplayın.
+- `ar`: احسب ضريبة الدخل في ماليزيا LHDN (0%–30%) وخصم RM400 والإعفاءات الرئيسية محليًا دون إنترنت.
+- `hi`: मलेशिया LHDN निवासी आयकर (0%–30%), RM400 छूट और प्रमुख कर कटौतियों की ऑफलाइन गणना करें।
+- `bn`: মালয়েশিয়া LHDN আবাসিক আয়কর (০%–৩০%), RM400 রিবেট এবং প্রধান কর ছাড় অফলাইনে হিসাব করুন।
+- `id`: Hitung pajak penghasilan penduduk Malaysia LHDN (0%–30%), rabat RM400, dan pelepasan utama secara luring.
+- `vi`: Tính ngoại tuyến thuế TNCN cư trú Malaysia LHDN (0%–30%), giảm trừ RM400 và các khoản khấu trừ chính.
+- `th`: คำนวณภาษีเงินได้บุคคลธรรมดามาเลเซีย LHDN (0%–30%) ส่วนลด RM400 และค่าลดหย่อนหลักแบบออฟไลน์
