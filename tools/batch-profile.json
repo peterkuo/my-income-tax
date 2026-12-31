@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "MY-LHDN-AMOUNT-001: Non-negative MYR with up to 2 decimal places (sen) up to RM100,000,000",
+      "regional": true
+    },
+    "annualIncomeField": {
+      "kind": "field",
+      "basis": "MY-INCOME-TAX-P2-001: Negative and malformed annual income retract outputs cleanly while 0 and positive recover",
+      "regional": true
+    },
+    "epfLifeField": {
+      "kind": "field",
+      "basis": "MY-LHDN-FIELD-EPF-001: Negative EPF/Life retracts calculation; excess value clamps to statutory RM7,000 cap",
+      "regional": true
+    },
+    "rebateCliffSenBoundary": {
+      "kind": "boundary",
+      "basis": "MY-LHDN-S6A-CLIFF-SEN: Chargeable RM35,000.00 receives RM400 rebate; RM35,000.01 loses it completely",
+      "regional": true
+    },
+    "rebateCliffRmBoundary": {
+      "kind": "boundary",
+      "basis": "MY-LHDN-S6A-CLIFF-RM: Chargeable RM34,999 / RM35,000 / RM35,001 rebate jump",
+      "regional": true
+    },
+    "bracket70kBoundary": {
+      "kind": "boundary",
+      "basis": "MY-LHDN-BRACKET-70K: Rate transitions from 11% to 19% above RM70,000 chargeable",
+      "regional": true
+    },
+    "topBracket2mBoundary": {
+      "kind": "boundary",
+      "basis": "MY-LHDN-BRACKET-2M: Top rate transitions from 28% to 30% above RM2,000,000 chargeable",
+      "regional": true
+    }
+  }
+}

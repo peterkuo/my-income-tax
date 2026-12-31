@@ -2,62 +2,63 @@
 
 (function (root) {
   // (A)-class Malaysia LHDN Resident Individual Income Tax (YA 2025-2026)
-  // All monetary inputs and outputs are calculated in integer sen (1 RM = 100 sen)
-  // to avoid floating-point rounding drift.
+  // Powered by compiled single-source-of-truth calculator-kit engine (BigInt integer sen).
+  const kit = (typeof module !== 'undefined' && module.exports && typeof require === 'function')
+    ? require('./calc-kit.js')
+    : root.CalculatorKit;
+  const descriptor = (typeof module !== 'undefined' && module.exports && typeof require === 'function')
+    ? require('./calc-descriptor.js')
+    : root.CalculatorDescriptor;
+
+  if (!kit || !descriptor) {
+    throw new Error('Missing CalculatorKit or CalculatorDescriptor runtime.');
+  }
+
+  const engine = kit.createCalculatorEngine(descriptor);
+  const activeParams = descriptor.params[descriptor.ruleSets[0].paramsRef];
+
   const LAW_META = Object.freeze({
-    region: 'MY',
-    taxYear: '2025-2026',
-    effectiveFrom: '2025-01-01',
-    reviewDue: '2027-01-01',
-    authority: 'LHDN (Lembaga Hasil Dalam Negeri Malaysia)',
-    officialUrl: 'https://www.hasil.gov.my/'
+    region: descriptor.LAW_META.region,
+    taxYear: descriptor.LAW_META.taxYear,
+    effectiveFrom: descriptor.LAW_META.effectiveFrom,
+    reviewDue: descriptor.LAW_META.reviewDue,
+    authority: descriptor.LAW_META.authority,
+    officialUrl: descriptor.LAW_META.officialUrl
   });
 
-  const MAX_RM = 100_000_000;
-  const MAX_SEN = MAX_RM * 100;
   const SEN_PER_RM = 100;
+  const MAX_SEN = Number(activeParams.maxSen);
+  const MAX_RM = MAX_SEN / SEN_PER_RM;
 
-  // Individual relief & statutory caps in sen
   const RELIEF_CAPS = Object.freeze({
-    individual: 9_000 * SEN_PER_RM,      // Automatic RM 9,000
-    epfLife: 7_000 * SEN_PER_RM,         // EPF (max RM 4,000) + Life Insurance/Takaful (max RM 3,000)
-    lifestyle: 2_500 * SEN_PER_RM,       // Lifestyle (PC, phone, books, internet)
-    medical: 10_000 * SEN_PER_RM,        // Serious disease, fertility, check-up/dental/vaccine
-    sspn: 8_000 * SEN_PER_RM,            // SSPN net education savings deposit
-    sports: 1_000 * SEN_PER_RM,          // Additional sports equipment & gym relief
-    eduMedIns: 4_000 * SEN_PER_RM,       // Education & medical insurance (YA 2025: RM 4,000)
-    parentsMed: 8_000 * SEN_PER_RM,      // Medical care for parents/grandparents
-    spouse: 4_000 * SEN_PER_RM,          // Spouse with no income
-    childPerUnit: 2_000 * SEN_PER_RM,    // RM 2,000 per unmarried child (<18 or full-time study)
-    childcare: 3_000 * SEN_PER_RM        // Childcare/kindergarten (age <= 6)
+    individual: Number(activeParams.individualReliefSen),
+    epfLife: Number(activeParams.epfLifeCapSen),
+    lifestyle: Number(activeParams.lifestyleCapSen),
+    medical: Number(activeParams.medicalCapSen),
+    sspn: Number(activeParams.sspnCapSen),
+    sports: Number(activeParams.sportsCapSen),
+    eduMedIns: Number(activeParams.eduMedInsCapSen),
+    parentsMed: Number(activeParams.parentsMedCapSen),
+    spouse: Number(activeParams.spouseReliefSen),
+    childPerUnit: Number(activeParams.childPerUnitSen),
+    childcare: Number(activeParams.childcareCapSen)
   });
 
-  const REBATE_THRESHOLD_SEN = 35_000 * SEN_PER_RM;
-  const INDIVIDUAL_REBATE_SEN = 400 * SEN_PER_RM;
-  const CLIFF_WINDOW_SEN = 3_000 * SEN_PER_RM; // Highlight RM 35,001 - RM 38,000
+  const REBATE_THRESHOLD_SEN = Number(activeParams.rebateThresholdSen);
+  const INDIVIDUAL_REBATE_SEN = Number(activeParams.individualRebateSen);
 
-  // Malaysia Resident Individual Tax Brackets (YA 2024 / 2025 / 2026)
-  // [fromSen, toSen, rateBasisPoints] where 100 bp = 1%
-  const TAX_BRACKETS = Object.freeze([
-    [0, 5_000 * SEN_PER_RM, 0],
-    [5_000 * SEN_PER_RM, 20_000 * SEN_PER_RM, 100],
-    [20_000 * SEN_PER_RM, 35_000 * SEN_PER_RM, 300],
-    [35_000 * SEN_PER_RM, 50_000 * SEN_PER_RM, 600],
-    [50_000 * SEN_PER_RM, 70_000 * SEN_PER_RM, 1100],
-    [70_000 * SEN_PER_RM, 100_000 * SEN_PER_RM, 1900],
-    [100_000 * SEN_PER_RM, 400_000 * SEN_PER_RM, 2500],
-    [400_000 * SEN_PER_RM, 600_000 * SEN_PER_RM, 2600],
-    [600_000 * SEN_PER_RM, 2_000_000 * SEN_PER_RM, 2800],
-    [2_000_000 * SEN_PER_RM, Infinity, 3000]
-  ]);
+  const TAX_BRACKETS = Object.freeze(
+    activeParams.taxBrackets.map((row, idx, arr) => {
+      const fromSen = idx === 0 ? 0 : Number(arr[idx - 1].upTo) * SEN_PER_RM;
+      const toSenVal = row.upTo === null ? Infinity : Number(row.upTo) * SEN_PER_RM;
+      return Object.freeze([fromSen, toSenVal, Number(row.rateNum)]);
+    })
+  );
 
   function parseUtcDate(isoDate) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]) - 1;
-    const day = Number(match[3]);
-    return Date.UTC(year, month, day);
+    const parsed = kit.parseStrictIsoDate(String(isoDate || '').trim());
+    if (parsed.status !== 'ok') return null;
+    return Date.UTC(parsed.value.year, parsed.value.month - 1, parsed.value.day);
   }
 
   function isReviewOverdue(referenceDate = new Date()) {
@@ -69,13 +70,36 @@
     return refDayUtc >= dueUtc;
   }
 
+  function toNumberSafe(bigVal) {
+    if (bigVal === null || bigVal === undefined) return 0;
+    return kit.toSafeIntegerOrThrow(bigVal);
+  }
+
+  function parseStrictMoneySen(rawValue, maxSen = MAX_SEN) {
+    if (rawValue === '' || rawValue === null || rawValue === undefined) {
+      return { status: 'ok', sen: 0, reason: null };
+    }
+    const str = typeof rawValue === 'number' && Number.isFinite(rawValue)
+      ? String(rawValue)
+      : String(rawValue);
+    const parsed = kit.parseStrictInputNumber(str, {
+      digits: 2,
+      decimal: '.',
+      group: ',',
+      allowGrouping: true,
+      signed: false,
+      min: 0n,
+      max: BigInt(maxSen)
+    });
+    if (parsed.status === 'missing') return { status: 'ok', sen: 0, reason: null };
+    if (parsed.status !== 'ok') return { status: parsed.status, sen: null, reason: parsed.reason };
+    return { status: 'ok', sen: toNumberSafe(parsed.value), reason: null };
+  }
+
   function toSen(rmValue, capSen = MAX_SEN) {
-    const cleaned = typeof rmValue === 'string' ? rmValue.replace(/,/g, '').trim() : rmValue;
-    if (cleaned === '' || cleaned === null || cleaned === undefined) return 0;
-    const num = Number(cleaned);
-    if (!Number.isFinite(num) || num <= 0) return 0;
-    const sen = Math.round(num * SEN_PER_RM);
-    return Math.min(capSen, Math.max(0, sen));
+    const strict = parseStrictMoneySen(rmValue, MAX_SEN);
+    if (strict.status !== 'ok' || strict.sen === null) return 0;
+    return Math.min(capSen, Math.max(0, strict.sen));
   }
 
   function toRm(sen) {
@@ -88,120 +112,156 @@
     return Math.min(10, n);
   }
 
-  function normalizeInput(raw = {}) {
-    const annualIncomeSen = toSen(raw.annualIncome, MAX_SEN);
-    const epfLifeSen = toSen(raw.epfLife, RELIEF_CAPS.epfLife);
-    const lifestyleSen = toSen(raw.lifestyle, RELIEF_CAPS.lifestyle);
-    const medicalSen = toSen(raw.medical, RELIEF_CAPS.medical);
-    const sspnSen = toSen(raw.sspn, RELIEF_CAPS.sspn);
-    const sportsSen = toSen(raw.sports, RELIEF_CAPS.sports);
-    const eduMedInsSen = toSen(raw.eduMedIns, RELIEF_CAPS.eduMedIns);
-    const parentsMedSen = toSen(raw.parentsMed, RELIEF_CAPS.parentsMed);
-    const spouseEligible = Boolean(raw.spouseRelief);
-    const childrenCount = clampChildren(raw.childrenCount);
-    const childcareSen = toSen(raw.childcare, RELIEF_CAPS.childcare);
-    const zakatSen = toSen(raw.zakat, MAX_SEN);
-
+  function normalizeEngineInputs(raw = {}) {
+    const toStr = val => (val === null || val === undefined) ? '' : String(val);
     return {
-      annualIncomeSen,
-      epfLifeSen,
-      lifestyleSen,
-      medicalSen,
-      sspnSen,
-      sportsSen,
-      eduMedInsSen,
-      parentsMedSen,
-      spouseEligible,
-      childrenCount,
-      childcareSen,
-      zakatSen
+      annualIncome: toStr(raw.annualIncome),
+      epfLife: toStr(raw.epfLife),
+      lifestyle: toStr(raw.lifestyle),
+      medical: toStr(raw.medical),
+      sspn: toStr(raw.sspn),
+      sports: toStr(raw.sports),
+      eduMedIns: toStr(raw.eduMedIns),
+      parentsMed: toStr(raw.parentsMed),
+      childcare: toStr(raw.childcare),
+      childrenCount: toStr(raw.childrenCount === undefined || raw.childrenCount === null || raw.childrenCount === '' ? '0' : raw.childrenCount),
+      spouseRelief: Boolean(raw.spouseRelief),
+      zakat: toStr(raw.zakat)
     };
   }
 
-  function calculateMyIncomeTax(rawInput = {}) {
-    const norm = normalizeInput(rawInput);
-
-    const reliefs = {
-      individualSen: RELIEF_CAPS.individual,
-      epfLifeSen: norm.epfLifeSen,
-      lifestyleSen: norm.lifestyleSen,
-      medicalSen: norm.medicalSen,
-      sspnSen: norm.sspnSen,
-      sportsSen: norm.sportsSen,
-      eduMedInsSen: norm.eduMedInsSen,
-      parentsMedSen: norm.parentsMedSen,
-      spouseSen: norm.spouseEligible ? RELIEF_CAPS.spouse : 0,
-      childrenSen: norm.childrenCount * RELIEF_CAPS.childPerUnit,
-      childcareSen: norm.childcareSen
+  function normalizeInput(raw = {}) {
+    return {
+      annualIncomeSen: toSen(raw.annualIncome, MAX_SEN),
+      epfLifeSen: toSen(raw.epfLife, RELIEF_CAPS.epfLife),
+      lifestyleSen: toSen(raw.lifestyle, RELIEF_CAPS.lifestyle),
+      medicalSen: toSen(raw.medical, RELIEF_CAPS.medical),
+      sspnSen: toSen(raw.sspn, RELIEF_CAPS.sspn),
+      sportsSen: toSen(raw.sports, RELIEF_CAPS.sports),
+      eduMedInsSen: toSen(raw.eduMedIns, RELIEF_CAPS.eduMedIns),
+      parentsMedSen: toSen(raw.parentsMed, RELIEF_CAPS.parentsMed),
+      spouseEligible: Boolean(raw.spouseRelief),
+      childrenCount: clampChildren(raw.childrenCount),
+      childcareSen: toSen(raw.childcare, RELIEF_CAPS.childcare),
+      zakatSen: toSen(raw.zakat, MAX_SEN)
     };
+  }
 
-    const claimedReliefsSen =
-      reliefs.individualSen +
-      reliefs.epfLifeSen +
-      reliefs.lifestyleSen +
-      reliefs.medicalSen +
-      reliefs.sspnSen +
-      reliefs.sportsSen +
-      reliefs.eduMedInsSen +
-      reliefs.parentsMedSen +
-      reliefs.spouseSen +
-      reliefs.childrenSen +
-      reliefs.childcareSen;
+  function calculateMyIncomeTax(rawInput = {}, options = {}) {
+    const engineInput = normalizeEngineInputs(rawInput);
+    const evalRes = engine.evaluate(engineInput, options);
 
-    const effectiveReliefsSen = Math.min(norm.annualIncomeSen, claimedReliefsSen);
-    const chargeableIncomeSen = Math.max(0, norm.annualIncomeSen - claimedReliefsSen);
-
-    const bands = [];
-    let grossTaxSen = 0;
-    let marginalRatePct = 0;
-
-    for (const [fromSen, toSenLimit, rateBp] of TAX_BRACKETS) {
-      const sliceSen = chargeableIncomeSen > fromSen
-        ? Math.max(0, Math.min(chargeableIncomeSen, toSenLimit) - fromSen)
-        : 0;
-      const bandTaxSen = Math.round((sliceSen * rateBp) / 10000);
-      grossTaxSen += bandTaxSen;
-
-      if (chargeableIncomeSen > fromSen && (chargeableIncomeSen <= toSenLimit || toSenLimit === Infinity)) {
-        marginalRatePct = rateBp / 100;
-      }
-
-      bands.push({
-        fromSen,
-        toSen: toSenLimit,
-        ratePct: rateBp / 100,
-        sliceSen,
-        taxSen: bandTaxSen
-      });
+    if (!evalRes.actionsAllowed || !evalRes.snapshot) {
+      return {
+        status: evalRes.status,
+        errorField: evalRes.errorField,
+        reason: evalRes.reason,
+        actionsAllowed: false,
+        ruleSetId: evalRes.ruleSetId,
+        evaluationDate: evalRes.evaluationDate,
+        reviewNotice: evalRes.reviewNotice,
+        meta: LAW_META,
+        inputSen: null,
+        reliefs: null,
+        claimedReliefsSen: null,
+        effectiveReliefsSen: null,
+        chargeableIncomeSen: null,
+        bands: [],
+        grossTaxSen: null,
+        eligibleIndividualRebate: false,
+        rawIndividualRebateSen: null,
+        appliedIndividualRebateSen: null,
+        appliedZakatRebateSen: null,
+        totalRebateAppliedSen: null,
+        netTaxPayableSen: null,
+        monthlyTaxSen: null,
+        afterTaxIncomeSen: null,
+        effectiveRatePct: null,
+        marginalRatePct: null,
+        nearRebateCliff: false,
+        excessOverRebateSen: 0
+      };
     }
 
-    // RM 400 individual rebate applies when chargeable income <= RM 35,000
-    const eligibleIndividualRebate = chargeableIncomeSen <= REBATE_THRESHOLD_SEN;
-    const rawIndividualRebateSen = eligibleIndividualRebate ? INDIVIDUAL_REBATE_SEN : 0;
+    const out = evalRes.snapshot.outputs;
+    const annualIncomeSen = toNumberSafe(out.annualIncomeSen);
+    const epfLifeSen = toNumberSafe(out.epfLifeSen);
+    const lifestyleSen = toNumberSafe(out.lifestyleSen);
+    const medicalSen = toNumberSafe(out.medicalSen);
+    const sspnSen = toNumberSafe(out.sspnSen);
+    const sportsSen = toNumberSafe(out.sportsSen);
+    const eduMedInsSen = toNumberSafe(out.eduMedInsSen);
+    const parentsMedSen = toNumberSafe(out.parentsMedSen);
+    const spouseSen = toNumberSafe(out.spouseSen);
+    const childrenSen = toNumberSafe(out.childrenSen);
+    const childcareSen = toNumberSafe(out.childcareSen);
+    const zakatSen = toNumberSafe(out.zakatSen);
 
-    // Non-refundable rebates cannot exceed gross tax
-    const appliedIndividualRebateSen = Math.min(grossTaxSen, rawIndividualRebateSen);
-    const remainingAfterIndividual = grossTaxSen - appliedIndividualRebateSen;
-    const appliedZakatRebateSen = Math.min(remainingAfterIndividual, norm.zakatSen);
-    const totalRebateAppliedSen = appliedIndividualRebateSen + appliedZakatRebateSen;
-    const netTaxPayableSen = grossTaxSen - totalRebateAppliedSen;
+    const claimedReliefsSen = toNumberSafe(out.claimedReliefsSen);
+    const effectiveReliefsSen = toNumberSafe(out.effectiveReliefsSen);
+    const chargeableIncomeSen = toNumberSafe(out.chargeableIncomeSen);
+    const grossTaxSen = toNumberSafe(out.grossTaxSen);
+    const eligibleIndividualRebate = Boolean(out.eligibleIndividualRebate);
+    const rawIndividualRebateSen = toNumberSafe(out.rawIndividualRebateSen);
+    const appliedIndividualRebateSen = toNumberSafe(out.appliedIndividualRebateSen);
+    const appliedZakatRebateSen = toNumberSafe(out.appliedZakatRebateSen);
+    const totalRebateAppliedSen = toNumberSafe(out.totalRebateAppliedSen);
+    const netTaxPayableSen = toNumberSafe(out.netTaxPayableSen);
+    const monthlyTaxSen = toNumberSafe(out.monthlyTaxSen);
+    const afterTaxIncomeSen = toNumberSafe(out.afterTaxIncomeSen);
+    const marginalRateBp = toNumberSafe(out.marginalRateBp);
+    const nearRebateCliff = Boolean(out.nearRebateCliff);
+    const excessOverRebateSen = toNumberSafe(out.excessOverRebateSen);
 
-    const monthlyTaxSen = Math.round(netTaxPayableSen / 12);
-    const afterTaxIncomeSen = Math.max(0, norm.annualIncomeSen - netTaxPayableSen);
-    const effectiveRatePct = norm.annualIncomeSen > 0
-      ? (netTaxPayableSen / norm.annualIncomeSen) * 100
-      : 0;
+    const rawBreakdown = evalRes.outputs.grossTaxSen?.breakdown || [];
+    const bands = rawBreakdown.map(row => ({
+      fromSen: toNumberSafe(row.scaledFrom),
+      toSen: row.scaledUpTo === null ? Infinity : toNumberSafe(row.scaledUpTo),
+      ratePct: toNumberSafe(row.rateNum) / 100,
+      sliceSen: toNumberSafe(row.taxable),
+      taxSen: toNumberSafe(row.charge)
+    }));
 
-    const nearRebateCliff = chargeableIncomeSen > REBATE_THRESHOLD_SEN &&
-      chargeableIncomeSen <= REBATE_THRESHOLD_SEN + CLIFF_WINDOW_SEN;
-    const excessOverRebateSen = nearRebateCliff
-      ? chargeableIncomeSen - REBATE_THRESHOLD_SEN
+    const effectiveRatePct = annualIncomeSen > 0
+      ? (netTaxPayableSen / annualIncomeSen) * 100
       : 0;
 
     return {
+      status: 'ok',
+      errorField: null,
+      reason: null,
+      actionsAllowed: true,
+      ruleSetId: evalRes.ruleSetId,
+      evaluationDate: evalRes.evaluationDate,
+      reviewNotice: evalRes.reviewNotice,
       meta: LAW_META,
-      inputSen: norm,
-      reliefs,
+      inputSen: {
+        annualIncomeSen,
+        epfLifeSen,
+        lifestyleSen,
+        medicalSen,
+        sspnSen,
+        sportsSen,
+        eduMedInsSen,
+        parentsMedSen,
+        spouseEligible: spouseSen > 0,
+        childrenCount: childrenSen / RELIEF_CAPS.childPerUnit,
+        childcareSen,
+        zakatSen
+      },
+      reliefs: {
+        individualSen: RELIEF_CAPS.individual,
+        epfLifeSen,
+        lifestyleSen,
+        medicalSen,
+        sspnSen,
+        sportsSen,
+        eduMedInsSen,
+        parentsMedSen,
+        spouseSen,
+        childrenSen,
+        childcareSen
+      },
       claimedReliefsSen,
       effectiveReliefsSen,
       chargeableIncomeSen,
@@ -216,10 +276,55 @@
       monthlyTaxSen,
       afterTaxIncomeSen,
       effectiveRatePct,
-      marginalRatePct,
+      marginalRatePct: marginalRateBp / 100,
       nearRebateCliff,
       excessOverRebateSen
     };
+  }
+
+  const STATE_FIELD_KEYS = Object.freeze([
+    'annualIncome', 'epfLife', 'lifestyle', 'medical', 'sspn',
+    'sports', 'eduMedIns', 'parentsMed', 'childcare', 'childrenCount',
+    'zakat', 'spouseRelief'
+  ]);
+
+  function transformLegacyStateToV2(v1) {
+    if (!v1 || typeof v1 !== 'object' || Array.isArray(v1)) {
+      throw new TypeError('Invalid legacy state payload');
+    }
+    const fields = {};
+    for (const key of STATE_FIELD_KEYS) {
+      if (key === 'spouseRelief') {
+        fields[key] = Boolean(v1[key]);
+      } else {
+        fields[key] = v1[key] === undefined || v1[key] === null ? '0' : String(v1[key]);
+      }
+    }
+    return {
+      schemaVersion: 2,
+      appId: 'my-income-tax',
+      fields
+    };
+  }
+
+  function validateV2State(v2) {
+    if (!v2 || typeof v2 !== 'object' || v2.schemaVersion !== 2 || v2.appId !== 'my-income-tax') {
+      return false;
+    }
+    if (!v2.fields || typeof v2.fields !== 'object' || Array.isArray(v2.fields)) {
+      return false;
+    }
+    for (const key of STATE_FIELD_KEYS) {
+      if (!Object.hasOwn(v2.fields, key)) return false;
+      if (key === 'spouseRelief' && typeof v2.fields[key] !== 'boolean') return false;
+      if (key !== 'spouseRelief' && typeof v2.fields[key] !== 'string') return false;
+    }
+    return true;
+  }
+
+  function projectV2ToV1State(v2) {
+    if (!validateV2State(v2)) return { lossless: false, v1State: null };
+    return { lossless: true, v1State: { ...v2.fields } };
   }
 
   const api = {
@@ -228,12 +333,20 @@
     TAX_BRACKETS,
     REBATE_THRESHOLD_SEN,
     INDIVIDUAL_REBATE_SEN,
+    MAX_RM,
+    MAX_SEN,
+    parseStrictMoneySen,
     toSen,
     toRm,
     parseUtcDate,
     isReviewOverdue,
     normalizeInput,
-    calculateMyIncomeTax
+    calculateMyIncomeTax,
+    transformLegacyStateToV2,
+    validateV2State,
+    projectV2ToV1State,
+    engine,
+    descriptor
   };
 
   if (typeof module !== 'undefined' && module.exports) {

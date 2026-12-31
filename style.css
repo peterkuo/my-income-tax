@@ -141,9 +141,9 @@ main {
   }
 
   .tabs button {
-    font-size: 0.81rem;
-    padding: 6px 5px;
-    gap: 4px;
+    font-size: 0.78rem;
+    padding: 6px 8px;
+    gap: 5px;
     white-space: nowrap;
   }
 }
@@ -417,8 +417,10 @@ button:active { filter: brightness(0.93); }
 
 .chip-btn.is-active {
   background: var(--ok-bg);
-  border-color: var(--ok-border);
+  border-color: var(--accent);
+  border-width: 1.5px;
   color: var(--ok-ink);
+  box-shadow: 0 0 0 1px var(--accent) inset;
 }
 
 .auto-relief-row {
@@ -545,6 +547,12 @@ button:active { filter: brightness(0.93); }
   background: var(--ok-bg);
   color: var(--ok-ink);
   border: 1px solid var(--ok-border);
+}
+
+.status-badge.is-error {
+  background: #fdf2f1;
+  color: #8f231b;
+  border-color: #d99b95;
 }
 
 .hero-amount {
@@ -959,6 +967,10 @@ footer {
     margin: 14mm;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
   body {
     background: #ffffff;
     padding: 0;
@@ -977,6 +989,7 @@ footer {
   .action-bar,
   .fatal-banner[hidden],
   .review-banner[hidden],
+  .validation-banner[hidden],
   .flow-row[hidden],
   .cap-note[hidden],
   .status-badge[hidden],
@@ -1018,4 +1031,37 @@ footer {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.validation-banner {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.4;
+  background: #fdf2f1;
+  border: 1px solid #d99b95;
+  color: #8f231b;
+}
+
+.field-error {
+  margin: 0;
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: #8f231b;
+}
+
+.money-box.is-invalid,
+.money-box.is-invalid:focus-within {
+  border-color: #9c2b23;
+  background: #fdf2f1;
+}
+
+.hero-amount.is-retracted {
+  color: var(--ink-soft);
+}
+
+.action-bar button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
 }

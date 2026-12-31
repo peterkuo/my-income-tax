@@ -31,9 +31,12 @@
 ### 關鍵決策
 - `2026-12-27`｜**開箱預設 RM 72,000 中產情境 + RM 35k 回扣懸崖提醒**｜預設帶入年薪 RM 72,000、EPF/Life RM 7,000、Lifestyle RM 2,500 讓首屏直接展現價值；當應課稅所得落於 `RM 35,001–38,000` 區間時主動提示只要補足些許減免即可觸發 RM 400 回扣。
 - `2026-12-27`｜**`offline.html` 外連與重載防護**｜幫助頁來源僅寫純文字 `hasil.gov.my` 不加 `<a>`，`fatalRecoverBtn` 改為就地重置狀態而不呼叫 `location.reload()`，避免觸發 `verify.mjs` 單檔離線安全攔截。
+- `2027-01-01`｜**A 軌 `calculator-kit` 同位取代與 `MY-INCOME-TAX-P2-001` 根治**｜改以編譯後 `calc-kit.js` + `calc-descriptor.js`（BigInt `sen`、`HALF_UP`）為單一真實來源，`calc.js` 轉為薄相容層並保留原鍵 `my-income-tax.state`／`my-income-tax.language` 零損遷移；移除先前的 capture-phase DOM 補丁，改由引擎嚴格拒絕負數／非法字元並透過雙語錯誤橫幅與 `—` 明確撤回輸出（不隱藏右欄）。
 
 ### 踩坑與解法
 - `2026-12-27`｜**手機 390px 稅階表格最右欄截斷**｜`th, td` 設 `white-space: nowrap` 導致 `Tax (RM)` 在窄屏溢出；於 `@media (max-width: 520px)` 調整表格字級至 `0.72rem`、縮小內距並允許表頭換行即可四欄完整免橫滑。
+- `2027-01-01`｜**R202 `css-print-hidden-guard` 靜態告警**｜若只將 `[hidden] { display: none !important; }` 寫在 `@media screen`，`stability-lint --strict` 會警告列印風險；於 `@media print` 開頭顯式補回 `[hidden] { display: none !important; }` 即可同時通過 R161 與 R202（`.panel` 改採 `.is-active` 切換，不受影響）。
+- `2027-01-01`｜**`engine.mjs` `required: false` + 負數傳遞與 `ms` 手機分頁寬度**｜`emptyValue: "0"` 搭配 `required: false` 可讓清空輸入欄滑順當 `0`，但負數仍會經 DAG 節點傳遞錯誤並令 `actionsAllowed = false`；另將馬來文手機分頁標籤精簡為 `Pendapatan` / `Ringkasan`，消除 390px 貼邊壓框。
 
 ### 🚫 故意不做／已否決方案
 - 暫不加入個人姓名／IC 號碼欄位與聯名報稅（Joint Assessment）複雜雙人拆算，避免破壞個人快速試算流暢度與隱私極簡原則。

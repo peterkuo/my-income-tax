@@ -441,3 +441,75 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit single-source integration, oracle parity, P2-001 rejection & migration round-trip', () => {
+  const oracleDoc = JSON.parse(read('tools/oracles/index.json'));
+  const descriptor = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(descriptor.id, 'my-income-tax');
+  assert.equal(LAW_META.region, descriptor.LAW_META.region);
+  assert.equal(LAW_META.reviewDue, descriptor.LAW_META.reviewDue);
+
+  // Every independent oracle case matches calc.js runtime adapter exactly
+  for (const oc of oracleDoc.cases) {
+    const res = calculateMyIncomeTax(oc.input, oc.evaluationDate ? { evaluationDate: oc.evaluationDate } : {});
+    assert.equal(res.actionsAllowed, true, oc.id + ' should allow actions');
+    for (const [field, want] of Object.entries(oc.expected)) {
+      let got;
+      if (field === 'marginalRateBp') got = String(Math.round(res.marginalRatePct * 100));
+      else if (field.endsWith('Sen') && Object.hasOwn(res, field)) got = String(res[field]);
+      else if (field.endsWith('Sen') && Object.hasOwn(res.reliefs, field)) got = String(res.reliefs[field]);
+      else if (field.endsWith('Sen') && Object.hasOwn(res.inputSen, field)) got = String(res.inputSen[field]);
+      else got = res[field];
+      const normWant = typeof want === 'boolean' ? want : String(want);
+      assert.equal(got, normWant, `${oc.id} field ${field}: got ${got}, expected ${normWant}`);
+    }
+  }
+
+  // MY-INCOME-TAX-P2-001: Negative and malformed inputs MUST retract results (never silently clamp to 0)
+  for (const bad of [
+    { annualIncome: '-1234' },
+    { annualIncome: '−1,234' },
+    { annualIncome: '1,23' },
+    { annualIncome: '1.234' },
+    { annualIncome: 'abc' },
+    { annualIncome: '100000001' },
+    { annualIncome: '72000', epfLife: '-50' },
+    { annualIncome: '72000', zakat: '-10' },
+    { annualIncome: '72000', childrenCount: '11' },
+    { annualIncome: '72000', childrenCount: '1.5' }
+  ]) {
+    const res = calculateMyIncomeTax(bad);
+    assert.equal(res.actionsAllowed, false, 'Expected rejection for ' + JSON.stringify(bad));
+    assert.equal(res.netTaxPayableSen, null, 'Expected retracted netTaxPayableSen for ' + JSON.stringify(bad));
+    assert.equal(res.chargeableIncomeSen, null, 'Expected retracted chargeableIncomeSen for ' + JSON.stringify(bad));
+  }
+
+  // Empty string and zero remain valid, positive values recover cleanly
+  const emptyRes = calculateMyIncomeTax({ annualIncome: '' });
+  assert.equal(emptyRes.actionsAllowed, true);
+  assert.equal(emptyRes.netTaxPayableSen, 0);
+  const zeroRes = calculateMyIncomeTax({ annualIncome: '0' });
+  assert.equal(zeroRes.actionsAllowed, true);
+  assert.equal(zeroRes.netTaxPayableSen, 0);
+  const recRes = calculateMyIncomeTax({ annualIncome: '72000', epfLife: '7000', lifestyle: '2500' });
+  assert.equal(recRes.actionsAllowed, true);
+  assert.equal(recRes.netTaxPayableSen, 188500);
+
+  // Strict half-open ruleSet refuses silently applying 2025-2026 brackets to 2027-01-01
+  const futureRes = calculateMyIncomeTax({ annualIncome: '72000' }, { evaluationDate: '2027-01-01' });
+  assert.equal(futureRes.actionsAllowed, false);
+  assert.equal(futureRes.status, 'notApplicable');
+
+  // Legacy v1 -> v2 -> rollback v1 -> re-upgrade v2 lossless state round-trip
+  const { transformLegacyStateToV2, validateV2State, projectV2ToV1State } = require('../calc.js');
+  const v1 = {
+    annualIncome: '72,000', epfLife: '7,000', lifestyle: '2,500', medical: '0',
+    sspn: '0', sports: '0', eduMedIns: '0', parentsMed: '0', childcare: '0',
+    childrenCount: '2', zakat: '100', spouseRelief: true
+  };
+  const v2 = transformLegacyStateToV2(v1);
+  assert.equal(validateV2State(v2), true);
+  const back = projectV2ToV1State(v2);
+  assert.equal(back.lossless, true);
+  assert.deepEqual(back.v1State, v1);
+});

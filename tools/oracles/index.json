@@ -1,0 +1,670 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "my-income-tax",
+  "cases": [
+    {
+      "id": "MY-LHDN-RM35K-REBATE-EXACT",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "LHDN-HASiL-S2",
+        "docs/LAW-SPEC.md#case-1"
+      ],
+      "input": {
+        "annualIncome": "44000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "3500000",
+        "grossTaxSen": "60000",
+        "eligibleIndividualRebate": true,
+        "appliedIndividualRebateSen": "40000",
+        "netTaxPayableSen": "20000",
+        "monthlyTaxSen": "1667",
+        "afterTaxIncomeSen": "4380000",
+        "marginalRateBp": "300",
+        "nearRebateCliff": false
+      },
+      "derivation": [
+        "Chargeable income = RM44,000 - RM9,000 personal relief = RM35,000 (3,500,000 sen)",
+        "Progressive tax: 0-5k (0) + 5k-20k (15,000*1%=150) + 20k-35k (15,000*3%=450) = RM600.00 (60,000 sen)",
+        "Chargeable <= RM35,000 qualifies for Sec. 6A RM400 rebate -> net tax = RM200.00 (20,000 sen)",
+        "Monthly avg = round_half_up(20,000 / 12) = 1,667 sen (RM16.67)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-RM35001-CLIFF",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "LHDN-HASiL-S2",
+        "docs/LAW-SPEC.md#case-2"
+      ],
+      "input": {
+        "annualIncome": "44001",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "3500100",
+        "grossTaxSen": "60006",
+        "eligibleIndividualRebate": false,
+        "appliedIndividualRebateSen": "0",
+        "netTaxPayableSen": "60006",
+        "marginalRateBp": "600",
+        "nearRebateCliff": true,
+        "excessOverRebateSen": "100"
+      },
+      "derivation": [
+        "Chargeable income = RM44,001 - RM9,000 = RM35,001 (3,500,100 sen)",
+        "Gross tax = RM600.00 + (RM1 * 6% = RM0.06) = RM600.06 (60,006 sen)",
+        "Chargeable > RM35,000 loses Sec. 6A RM400 rebate -> net tax = RM600.06 (60,006 sen)",
+        "Within RM35,001-RM38,000 cliff alert window with excess = RM1.00 (100 sen)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-RM20K-REBATE-FLOORED",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "LHDN-HASiL-S2",
+        "docs/LAW-SPEC.md#case-3"
+      ],
+      "input": {
+        "annualIncome": "29000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "2000000",
+        "grossTaxSen": "15000",
+        "eligibleIndividualRebate": true,
+        "rawIndividualRebateSen": "40000",
+        "appliedIndividualRebateSen": "15000",
+        "netTaxPayableSen": "0",
+        "marginalRateBp": "100"
+      },
+      "derivation": [
+        "Chargeable income = RM29,000 - RM9,000 = RM20,000",
+        "Gross tax = 0 + 15,000 * 1% = RM150.00 (15,000 sen)",
+        "Non-refundable RM400 rebate caps at gross tax RM150.00 -> net tax = RM0.00"
+      ]
+    },
+    {
+      "id": "MY-LHDN-RM70K-BOUNDARY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "docs/LAW-SPEC.md#case-4"
+      ],
+      "input": {
+        "annualIncome": "79000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "7000000",
+        "grossTaxSen": "370000",
+        "eligibleIndividualRebate": false,
+        "netTaxPayableSen": "370000",
+        "marginalRateBp": "1100"
+      },
+      "derivation": [
+        "Chargeable income = RM79,000 - RM9,000 = RM70,000",
+        "Cumulative: 0 + 150 + 450 + 900 (35k-50k @ 6%) + 2,200 (50k-70k @ 11%) = RM3,700.00 (370,000 sen)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-RM100K-BOUNDARY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "docs/LAW-SPEC.md#case-5"
+      ],
+      "input": {
+        "annualIncome": "109000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "10000000",
+        "grossTaxSen": "940000",
+        "eligibleIndividualRebate": false,
+        "netTaxPayableSen": "940000",
+        "marginalRateBp": "1900"
+      },
+      "derivation": [
+        "Chargeable income = RM109,000 - RM9,000 = RM100,000",
+        "Cumulative: RM3,700 + 30,000 * 19% (RM5,700) = RM9,400.00 (940,000 sen)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-DEFAULT-SAMPLE-72K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1"
+      ],
+      "input": {
+        "annualIncome": "72000",
+        "epfLife": "7000",
+        "lifestyle": "2500",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "claimedReliefsSen": "1850000",
+        "chargeableIncomeSen": "5350000",
+        "grossTaxSen": "188500",
+        "netTaxPayableSen": "188500",
+        "monthlyTaxSen": "15708",
+        "afterTaxIncomeSen": "7011500",
+        "marginalRateBp": "1100"
+      },
+      "derivation": [
+        "Reliefs = RM9,000 individual + RM7,000 EPF/Life + RM2,500 lifestyle = RM18,500",
+        "Chargeable income = RM72,000 - RM18,500 = RM53,500",
+        "Tax = RM1,500 (on first 50k) + RM3,500 * 11% (RM385) = RM1,885.00 (188,500 sen)",
+        "Monthly avg = round_half_up(188,500 / 12) = 15,708 sen (RM157.08)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-RELIEF-CAPS-AND-ZAKAT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "LHDN-HASiL-S2"
+      ],
+      "input": {
+        "annualIncome": "150000",
+        "epfLife": "9999",
+        "lifestyle": "5000",
+        "medical": "12000",
+        "sspn": "10000",
+        "sports": "2000",
+        "eduMedIns": "6000",
+        "parentsMed": "9000",
+        "childcare": "5000",
+        "childrenCount": "2",
+        "spouseRelief": true,
+        "zakat": "1200"
+      },
+      "expected": {
+        "epfLifeSen": "700000",
+        "lifestyleSen": "250000",
+        "medicalSen": "1000000",
+        "sspnSen": "800000",
+        "sportsSen": "100000",
+        "eduMedInsSen": "400000",
+        "parentsMedSen": "800000",
+        "childcareSen": "300000",
+        "childrenSen": "400000",
+        "spouseSen": "400000",
+        "claimedReliefsSen": "6050000",
+        "chargeableIncomeSen": "8950000",
+        "grossTaxSen": "740500",
+        "appliedZakatRebateSen": "120000",
+        "netTaxPayableSen": "620500",
+        "marginalRateBp": "1900"
+      },
+      "derivation": [
+        "All reliefs clamped to statutory limits: 9k + 7k + 2.5k + 10k + 8k + 1k + 4k + 8k + 3k + 4k(2 children) + 4k(spouse) = RM60,500",
+        "Chargeable income = RM150,000 - RM60,500 = RM89,500",
+        "Gross tax = RM3,700 + 19,500 * 19% (RM3,705) = RM7,405.00",
+        "Less RM1,200 Zakat rebate = RM6,205.00 (620,500 sen)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-TOP-BRACKET-30PCT-2M5",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1"
+      ],
+      "input": {
+        "annualIncome": "2509000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "250000000",
+        "grossTaxSen": "67840000",
+        "netTaxPayableSen": "67840000",
+        "marginalRateBp": "3000"
+      },
+      "derivation": [
+        "Chargeable income = RM2,500,000",
+        "Cumulative to 2M: 9,400 + 75,000 (25%) + 52,000 (26%) + 392,000 (28%) = RM528,400",
+        "Above 2M: 500,000 * 30% = RM150,000 -> total = RM678,400.00 (67,840,000 sen)"
+      ]
+    },
+    {
+      "id": "MY-LHDN-SEN-CLIFF-35000-01",
+      "kind": "rounding-edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1",
+        "LHDN-HASiL-S2"
+      ],
+      "input": {
+        "annualIncome": "44000.01",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "chargeableIncomeSen": "3500001",
+        "grossTaxSen": "60000",
+        "eligibleIndividualRebate": false,
+        "appliedIndividualRebateSen": "0",
+        "netTaxPayableSen": "60000",
+        "nearRebateCliff": true,
+        "excessOverRebateSen": "1"
+      },
+      "derivation": [
+        "Chargeable = RM35,000.01 (3,500,001 sen) exceeds RM35,000 cliff by 1 sen",
+        "Tax on 1 sen @ 6% = 0.06 sen -> round_half_up = 0 sen -> gross = RM600.00",
+        "Rebate lost completely -> net = RM600.00 (60,000 sen), RM400 cliff jump vs RM35,000.00"
+      ]
+    },
+    {
+      "id": "MY-LHDN-ZAKAT-EXCEEDS-TAX-FLOORED",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S2"
+      ],
+      "input": {
+        "annualIncome": "44000",
+        "epfLife": "0",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "500"
+      },
+      "expected": {
+        "grossTaxSen": "60000",
+        "appliedIndividualRebateSen": "40000",
+        "appliedZakatRebateSen": "20000",
+        "totalRebateAppliedSen": "60000",
+        "netTaxPayableSen": "0"
+      },
+      "derivation": [
+        "Gross tax = RM600.00; RM400 individual rebate leaves RM200.00",
+        "RM500 Zakat rebate is non-refundable and capped at remaining RM200.00 -> net tax = RM0.00"
+      ]
+    },
+    {
+      "id": "MY-LHDN-ZERO-CHARGEABLE-EXCESS-RELIEF",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "my-lhdn-ya-2025-2026",
+      "sourceRefs": [
+        "LHDN-HASiL-S1"
+      ],
+      "input": {
+        "annualIncome": "5000",
+        "epfLife": "3000",
+        "lifestyle": "0",
+        "medical": "0",
+        "sspn": "0",
+        "sports": "0",
+        "eduMedIns": "0",
+        "parentsMed": "0",
+        "childcare": "0",
+        "childrenCount": "0",
+        "spouseRelief": false,
+        "zakat": "0"
+      },
+      "expected": {
+        "claimedReliefsSen": "1200000",
+        "effectiveReliefsSen": "500000",
+        "chargeableIncomeSen": "0",
+        "grossTaxSen": "0",
+        "appliedIndividualRebateSen": "0",
+        "netTaxPayableSen": "0",
+        "marginalRateBp": "0"
+      },
+      "derivation": [
+        "Claimed reliefs = 9,000 + 3,000 = RM12,000 exceeds RM5,000 income -> effective reliefs capped at RM5,000",
+        "Chargeable = RM0, gross tax = RM0, net tax = RM0"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "MY-LHDN-AMOUNT-001: Non-negative MYR with up to 2 decimal places (sen) up to RM100,000,000",
+      "digits": 2,
+      "decimal": ".",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": 0,
+      "zero": 0,
+      "max": "10000000000",
+      "grouped": [
+        "72,000.00",
+        7200000
+      ],
+      "extra": [
+        [
+          "-1,234",
+          null
+        ],
+        [
+          "−1,234",
+          null
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "1.234",
+          null
+        ],
+        [
+          "44000.01",
+          4400001
+        ],
+        [
+          "100000000.00",
+          10000000000
+        ],
+        [
+          "100000000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "annualIncomeField": {
+        "basis": "MY-INCOME-TAX-P2-001: Negative and malformed annual income retract outputs cleanly while 0 and positive recover",
+        "field": "annualIncome",
+        "outputId": "netTaxPayableSen",
+        "valid": [
+          "72000",
+          188500
+        ],
+        "cases": [
+          [
+            "",
+            0
+          ],
+          [
+            "-1234",
+            null
+          ],
+          [
+            "−1,234",
+            null
+          ],
+          [
+            "1,23",
+            null
+          ],
+          [
+            "1.234",
+            null
+          ],
+          [
+            "abc",
+            null
+          ],
+          [
+            "100000001",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "72,000",
+            188500
+          ]
+        ]
+      },
+      "epfLifeField": {
+        "basis": "MY-LHDN-FIELD-EPF-001: Negative EPF/Life retracts calculation; excess value clamps to statutory RM7,000 cap",
+        "field": "epfLife",
+        "outputId": "epfLifeSen",
+        "valid": [
+          "7000",
+          700000
+        ],
+        "cases": [
+          [
+            "",
+            0
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "1.555",
+            null
+          ],
+          [
+            "99999",
+            700000
+          ],
+          [
+            "4000",
+            400000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "rebateCliffSenBoundary": {
+        "basis": "MY-LHDN-S6A-CLIFF-SEN: Chargeable RM35,000.00 receives RM400 rebate; RM35,000.01 loses it completely",
+        "field": "annualIncome",
+        "outputId": "netTaxPayableSen",
+        "before": [
+          {
+            "annualIncome": "43999.99",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          20000
+        ],
+        "at": [
+          {
+            "annualIncome": "44000.00",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          20000
+        ],
+        "after": [
+          {
+            "annualIncome": "44000.01",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          60000
+        ]
+      },
+      "rebateCliffRmBoundary": {
+        "basis": "MY-LHDN-S6A-CLIFF-RM: Chargeable RM34,999 / RM35,000 / RM35,001 rebate jump",
+        "field": "annualIncome",
+        "outputId": "netTaxPayableSen",
+        "before": [
+          {
+            "annualIncome": "43999",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          19997
+        ],
+        "at": [
+          {
+            "annualIncome": "44000",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          20000
+        ],
+        "after": [
+          {
+            "annualIncome": "44001",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          60006
+        ]
+      },
+      "bracket70kBoundary": {
+        "basis": "MY-LHDN-BRACKET-70K: Rate transitions from 11% to 19% above RM70,000 chargeable",
+        "field": "annualIncome",
+        "outputId": "netTaxPayableSen",
+        "before": [
+          {
+            "annualIncome": "78999",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          369989
+        ],
+        "at": [
+          {
+            "annualIncome": "79000",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          370000
+        ],
+        "after": [
+          {
+            "annualIncome": "79001",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          370019
+        ]
+      },
+      "topBracket2mBoundary": {
+        "basis": "MY-LHDN-BRACKET-2M: Top rate transitions from 28% to 30% above RM2,000,000 chargeable",
+        "field": "annualIncome",
+        "outputId": "netTaxPayableSen",
+        "before": [
+          {
+            "annualIncome": "2008999",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          52839972
+        ],
+        "at": [
+          {
+            "annualIncome": "2009000",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          52840000
+        ],
+        "after": [
+          {
+            "annualIncome": "2009001",
+            "epfLife": "0",
+            "lifestyle": "0"
+          },
+          52840030
+        ]
+      }
+    }
+  }
+}

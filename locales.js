@@ -112,7 +112,13 @@ const messages = {
     "updated": "Update saved. It will apply next time you open the app.",
     "updateFailed": "Update failed. Try again when online.",
     "fatalMessage": "Saved settings could not be restored. Your calculation stays local.",
-    "fatalRecover": "Reset settings & reload"
+    "fatalRecover": "Reset settings & reload",
+    "invalidNegative": "Enter 0 or a positive amount.",
+    "invalidFormat": "Enter a valid RM amount (up to 2 decimal places).",
+    "invalidRange": "Amount exceeds supported limit (max RM 100,000,000).",
+    "invalidChildren": "Enter a whole number between 0 and 10.",
+    "invalidResultHint": "Fix the highlighted input to resume calculation.",
+    "invalidStatus": "Input error"
   },
   "ms": {
     "name": "Bahasa Melayu",
@@ -122,8 +128,8 @@ const messages = {
     "auto": "Automatik",
     "help": "Bantuan & Peraturan Cukai",
     "close": "Tutup",
-    "tabInputs": "Pendapatan & Pelepasan",
-    "tabResults": "Ringkasan Cukai",
+    "tabInputs": "Pendapatan",
+    "tabResults": "Ringkasan",
     "reviewWarning": "Tempoh semakan tahun taksiran ({year}) telah berlalu. Sahkan kadar terkini di MyTax LHDN; kalkulator kekal terbuka sebagai rujukan.",
     "incomeSection": "Pendapatan Tahunan & Pelepasan Utama",
     "annualIncomeLabel": "Jumlah pendapatan tahunan kasar (RM)",
@@ -223,7 +229,13 @@ const messages = {
     "updated": "Kemas kini disimpan. Akan digunakan apabila dibuka semula.",
     "updateFailed": "Kemas kini gagal. Cuba lagi semasa dalam talian.",
     "fatalMessage": "Tetapan tersimpan tidak dapat dipulihkan. Pengiraan anda kekal setempat.",
-    "fatalRecover": "Tetap semula tetapan & muat semula"
+    "fatalRecover": "Tetap semula tetapan & muat semula",
+    "invalidNegative": "Masukkan 0 atau jumlah positif.",
+    "invalidFormat": "Masukkan jumlah RM yang sah (maksimum 2 tempat perpuluhan).",
+    "invalidRange": "Jumlah melebihi had yang disokong (maksimum RM 100,000,000).",
+    "invalidChildren": "Masukkan nombor bulat antara 0 hingga 10.",
+    "invalidResultHint": "Betulkan medan yang ditandakan untuk meneruskan pengiraan.",
+    "invalidStatus": "Ralat input"
   }
 };
 

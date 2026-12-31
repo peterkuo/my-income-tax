@@ -7,8 +7,8 @@ const {
   LAW_META,
   isReviewOverdue,
   calculateMyIncomeTax,
-  toRm,
-  toSen
+  parseStrictMoneySen,
+  toRm
 } = MyTaxCalc;
 
 const DEFAULT_STATE = Object.freeze({
@@ -173,10 +173,113 @@ function switchTab(tabName) {
   el('panelResults').classList.toggle('is-active', !isInputs);
 }
 
+function formatValidationMessage(fieldId, reason, t) {
+  if (fieldId === 'childrenCount') return t.invalidChildren;
+  if (reason === 'negative-not-allowed' || reason === 'below-hard-min' || reason === 'below-min') {
+    return t.invalidNegative;
+  }
+  if (reason === 'above-hard-max' || reason === 'above-max' || reason === 'precision-limit') {
+    return t.invalidRange;
+  }
+  return t.invalidFormat;
+}
+
+function clearFieldErrors() {
+  for (const node of document.querySelectorAll('.field-error')) node.remove();
+  for (const box of document.querySelectorAll('.money-box.is-invalid')) box.classList.remove('is-invalid');
+  for (const field of document.querySelectorAll('[aria-invalid="true"]')) {
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-errormessage');
+  }
+}
+
+function showFieldError(fieldId, message) {
+  const input = el(fieldId);
+  if (!input) return;
+  const box = input.closest('.money-box');
+  if (box) box.classList.add('is-invalid');
+  input.setAttribute('aria-invalid', 'true');
+  const errId = 'err_' + fieldId;
+  input.setAttribute('aria-errormessage', errId);
+  let errNode = el(errId);
+  if (!errNode) {
+    errNode = document.createElement('p');
+    errNode.id = errId;
+    errNode.className = 'field-error';
+    errNode.setAttribute('role', 'alert');
+    (box || input).insertAdjacentElement('afterend', errNode);
+  }
+  errNode.textContent = message;
+}
+
 function renderCalculation() {
   const code = activeLang();
   const t = messages[code];
   const res = calculateMyIncomeTax(state);
+  const validationBanner = el('validationBanner');
+  const copyBtn = el('copySummary');
+  const printBtn = el('printBtn');
+  const heroAmount = el('netTaxPayable');
+
+  clearFieldErrors();
+
+  // Spouse toggle pill text
+  el('spouseState').textContent = state.spouseRelief ? t.spouseOn : t.spouseOff;
+
+  if (!res.actionsAllowed) {
+    const fieldId = res.errorField || 'annualIncome';
+    const errMsg = formatValidationMessage(fieldId, res.reason, t);
+    showFieldError(fieldId, errMsg);
+    if (fieldId !== 'annualIncome' && el('optionalReliefs')?.contains(el(fieldId))) {
+      el('optionalReliefs').open = true;
+    }
+
+    if (validationBanner) {
+      validationBanner.textContent = `${errMsg} ${t.invalidResultHint}`;
+      validationBanner.hidden = false;
+    }
+
+    heroAmount.textContent = '—';
+    heroAmount.classList.add('is-retracted');
+    el('tabSummaryChip').textContent = '—';
+    el('monthlyTax').textContent = '—';
+    el('effectiveRate').textContent = '—';
+    el('marginalRate').textContent = '—';
+    el('afterTaxIncome').textContent = '—';
+
+    const badge = el('taxBadge');
+    badge.textContent = t.invalidStatus;
+    badge.classList.add('is-error');
+    badge.hidden = false;
+
+    el('taxNotices').replaceChildren();
+    el('flowGrossVal').textContent = '—';
+    el('flowReliefsVal').textContent = '—';
+    el('flowChargeableVal').textContent = '—';
+    el('flowGrossTaxVal').textContent = '—';
+    el('flowRebateRow').hidden = true;
+    el('flowZakatRow').hidden = true;
+    el('flowNetTaxVal').textContent = '—';
+    el('breakdownBody').replaceChildren();
+
+    for (const btn of document.querySelectorAll('.chip-btn[data-income]')) {
+      btn.classList.remove('is-active');
+    }
+    for (const field of MONEY_FIELDS) {
+      if (field.noteId && el(field.noteId)) el(field.noteId).hidden = true;
+    }
+    if (copyBtn) copyBtn.disabled = true;
+    if (printBtn) printBtn.disabled = true;
+    return;
+  }
+
+  if (validationBanner) {
+    validationBanner.textContent = '';
+    validationBanner.hidden = true;
+  }
+  heroAmount.classList.remove('is-retracted');
+  if (copyBtn) copyBtn.disabled = false;
+  if (printBtn) printBtn.disabled = false;
 
   // Sync preset active pill
   const currentIncomeSen = res.inputSen.annualIncomeSen;
@@ -189,8 +292,8 @@ function renderCalculation() {
   for (const field of MONEY_FIELDS) {
     if (!field.cap || !field.noteId) continue;
     const note = el(field.noteId);
-    const rawSen = toSen(state[field.key], 100_000_000 * 100);
-    if (rawSen > field.cap * 100) {
+    const parsed = parseStrictMoneySen(state[field.key], 100_000_000 * 100);
+    if (parsed.status === 'ok' && parsed.sen > field.cap * 100) {
       note.textContent = t.capAppliedNote.replace('{cap}', 'RM ' + field.cap.toLocaleString('en-MY'));
       note.hidden = false;
     } else {
@@ -198,11 +301,8 @@ function renderCalculation() {
     }
   }
 
-  // Spouse toggle pill text
-  el('spouseState').textContent = state.spouseRelief ? t.spouseOn : t.spouseOff;
-
   // Hero & mobile tab chip
-  el('netTaxPayable').textContent = formatRm(res.netTaxPayableSen);
+  heroAmount.textContent = formatRm(res.netTaxPayableSen);
   el('tabSummaryChip').textContent = 'RM ' + Math.round(toRm(res.netTaxPayableSen)).toLocaleString('en-MY');
   el('monthlyTax').textContent = formatRm(res.monthlyTaxSen);
   el('effectiveRate').textContent = formatPct(res.effectiveRatePct, 2);
@@ -210,6 +310,7 @@ function renderCalculation() {
   el('afterTaxIncome').textContent = formatRm(res.afterTaxIncomeSen);
 
   const badge = el('taxBadge');
+  badge.classList.remove('is-error');
   if (res.appliedIndividualRebateSen > 0) {
     badge.textContent = t.badgeRebate400;
     badge.hidden = false;
@@ -322,6 +423,7 @@ function translate() {
 function buildPlainSummary() {
   const t = messages[activeLang()];
   const res = calculateMyIncomeTax(state);
+  if (!res.actionsAllowed) return '';
   const lines = [
     `${t.appTitle} (${LAW_META.taxYear})`,
     `${t.flowGrossIncome}: ${formatRm(res.inputSen.annualIncomeSen)}`,
@@ -422,11 +524,15 @@ el('tabResults').onclick = () => switchTab('results');
 
 el('copySummary').onclick = async () => {
   const t = messages[activeLang()];
-  const ok = await copyText(buildPlainSummary());
+  const summary = buildPlainSummary();
+  if (!summary) return;
+  const ok = await copyText(summary);
   showToast(ok ? t.copied : t.copyFailed);
 };
 
 el('printBtn').onclick = () => {
+  const res = calculateMyIncomeTax(state);
+  if (!res.actionsAllowed) return;
   window.print();
 };
 

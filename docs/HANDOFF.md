@@ -49,3 +49,18 @@
 - **正式網址**：https://peterkuo.github.io/my-income-tax/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs my-income-tax --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## v002 A 軌 `calculator-kit` 同位取代與 P2-001 根治（2027-01-01）
+
+- **版本**：`v002 · Beta`（`version.js` = `v002`，`index.html` feedback `?v=v002`，`offline.html` 已同步重建）
+- **核心架構**：改以單一來源 `calculator-kit`（`calc-kit.js` + `calc-descriptor.js` + `tools/calculator-kit/descriptor.json` + `tools/oracles/index.json`）驅動，`calc.js` 轉為薄相容轉接層並保留全部既有導出 API、`LAW_META` 與 `isReviewOverdue()`；`sw.js` 已納入 `./calc-kit.js` 與 `./calc-descriptor.js` 預快取。
+- **Parity Matrix（零功能閹割）**：
+  - `preserved`：`LAW_META`（`MY`、`2025-2026`、`reviewDue: 2027-01-01`）與逾期黃條提示、10 級漸進稅率（0%–30%）、自動個人減免 RM 9,000、10 項主要／選用減免上限自動夾制與提示、Sec. 6A RM 400 回扣與 RM 35,001–38,000 懸崖提醒、Zakat 直接回扣、雙語 Beta `[en, ms]`、快速情境鍵、`#copySummary`／A4 `#printBtn`／`#loadSampleBtn`／`#resetBtn`／`#clearIncome` Undo、`localStorage` 原鍵 `my-income-tax.language`／`my-income-tax.state`、`manifest.webmanifest`（`scope: "./"`）。
+  - `corrected`：**`MY-INCOME-TAX-P2-001`**——所有數值欄位由 `parseStrictInputNumber` 嚴格解析，負數（含 ASCII `-` 與 Unicode `−`）、錯誤千分位、超 2 位小數、超上限（RM 100M）或無效 `childrenCount` 明確撤回輸出為 `—`、顯示雙語錯誤提示並停用 `#copySummary`／`#printBtn`（不再靜默歸零、不再隱藏右欄）；`0` 與清空 `""` 正常可用、正值立即恢復。
+  - `improved`：加深 `.chip-btn.is-active` 選中框對比度、補齊 `.status-badge.is-error` 錯誤紅底、精簡 `ms` 手機分頁標籤避免貼邊、於 `@media print` 頂端補 `[hidden] { display: none !important; }`（R202）。
+- **驗收紀錄**：
+  - `node tools/check-law-spec.mjs my-income-tax --require-r0-verified`：`ok: true`（`R0-VERIFIED`）
+  - `node tools/differential-check.mjs`：1,200 組三方對拍全綠（`dualMatched: 1062`、`legacyBugsFixed: 138`、`unresolved: 0`、`oracleVerified: 11`、`propertyChecks: 5310`、`mutationsCaught: 5`、`migrationRollbackDrill: "passed"`）
+  - `node --test tools/verify.mjs`：21/21 全數通過（保留既有 20 項＋新增 `calculator-kit` 契約／Oracle／P2-001／跨年 `ruleSets`／遷移回退測試）
+  - `node tools/verify-calc-app.mjs my-income-tax --require-law-spec --smoke`：`ok: true`（11 Oracle、7 R230 probes、`stability-lint --strict` **0 error / 0 warn**、`stability-smoke` **8/8 gates**）
+  - 雙端 Chrome CDP 實測與截圖自評（評審團 2.1 視角）：**95 / 100**（0 P0 / 0 P1）；桌機 `1280×800`（`headerH: 44px`, `shRatio: 1.09`）、手機 `390×844`（`headerH: 44px`, 零水平溢位、全部可見按鈕 ≥ 44px、稅階表 328/328 無截斷）、`file://offline.html` 與 `@media print` 隱藏防護全綠。
